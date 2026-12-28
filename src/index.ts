@@ -112,9 +112,22 @@ interface Drag {
   id: number;
   x: number;
   y: number;
+  // Where the pointer went down, and whether it has since gone far enough to be a drag and not
+  // a click made with an unsteady hand.
+  downX: number;
+  downY: number;
+  far: boolean;
 }
 
 const preventDefault = (e: Event) => e.preventDefault();
+
+// Drops a click that the browser made itself. One that a script or a test dispatches is left alone.
+const swallow = (e: Event) => {
+  if (e.isTrusted) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+};
 
 const isNum = (value: unknown): value is number => typeof value === 'number' && !isNaN(value);
 
@@ -183,7 +196,14 @@ function createCore(props: {current: DraggableCoreProps}) {
     if (p.handle && !node.contains(target.closest(p.handle))) return;
     if (p.cancel && node.contains(target.closest(p.cancel))) return;
 
-    const d: Drag = {node, id: e.pointerId, ...locate(e, node)};
+    const d: Drag = {
+      node,
+      id: e.pointerId,
+      ...locate(e, node),
+      downX: e.clientX,
+      downY: e.clientY,
+      far: false,
+    };
     if (p.onStart?.(e, report(d, d.x, d.y)) === false || !mounted) return;
 
     end();
@@ -202,6 +222,7 @@ function createCore(props: {current: DraggableCoreProps}) {
   const move = (e: PointerEvent) => {
     const d = drag;
     if (!d || e.pointerId !== d.id) return;
+    d.far ||= Math.hypot(e.clientX - d.downX, e.clientY - d.downY) > 3;
     const {x, y} = snap(d, e);
     if (props.current.grid && x === d.x && y === d.y) return;
     if (props.current.onDrag?.(e, report(d, x, y)) === false) return stop(e);
@@ -214,8 +235,17 @@ function createCore(props: {current: DraggableCoreProps}) {
     if (!d || e.pointerId !== d.id) return;
     // Only a release has a position worth reporting. A cancelled drag, or one that onDrag ended,
     // stops where it last was.
-    const {x, y} = e.type === 'pointerup' ? snap(d, e) : d;
+    const up = e.type === 'pointerup';
+    const {x, y} = up ? snap(d, e) : d;
     end();
+    if (up && d.far) {
+      // Letting go of the button is also a click on whatever the drag started on. Without this
+      // a drag by a link would follow it and a drag by a button would press it. The click comes
+      // straight after this event, so the listener is gone again before anyone can click again.
+      const doc = d.node.ownerDocument;
+      doc.addEventListener('click', swallow, true);
+      setTimeout(() => doc.removeEventListener('click', swallow, true));
+    }
     props.current.onStop?.(e, report(d, x, y));
   };
 

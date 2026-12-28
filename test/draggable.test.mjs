@@ -470,6 +470,54 @@ test('stops the browser\'s own drag and drop only while dragging', async () => {
   assert.equal(native(), false);
 });
 
+test('the release that ends a drag does not click, a press that stays put does', async t => {
+  // jsdom cannot make the trusted click a browser sends after a release, so this watches for the
+  // listener that drops it. The browser tests check the click itself.
+  const added = [];
+  const removed = [];
+  const watch = (name, list) => {
+    const original = document[name];
+    t.mock.method(document, name, function (type, listener, ...rest) {
+      if (type === 'click') list.push(listener);
+      return original.call(this, type, listener, ...rest);
+    });
+  };
+  watch('addEventListener', added);
+  watch('removeEventListener', removed);
+  const tick = () => new Promise(resolve => setTimeout(resolve));
+  const node = await render(h(Draggable, null, h('a', {href: '#there'})));
+
+  // A hand is never perfectly still, so a few pixels of movement are still a click.
+  await drag(node, 0, 0, 3, 0);
+  assert.equal(added.length, 0);
+
+  // Going far and coming back is a drag.
+  await press(node);
+  await moveTo(4, 0);
+  await moveTo(0, 0);
+  await release(0, 0);
+  assert.equal(added.length, 1);
+
+  const sent = trusted => {
+    const calls = [];
+    added[0]({isTrusted: trusted, preventDefault: () => calls.push('default'), stopPropagation: () => calls.push('spread')});
+    return calls;
+  };
+  assert.deepEqual(sent(true), ['default', 'spread']);
+  assert.deepEqual(sent(false), [], 'a click that a script dispatches goes through');
+
+  // Only the click that comes with the release is dropped.
+  assert.equal(removed.length, 0);
+  await tick();
+  assert.deepEqual(removed, added);
+
+  // A cancelled drag has no release, so no click follows it.
+  await press(node);
+  await moveTo(50, 0);
+  await pointer('pointercancel', document);
+  assert.equal(added.length, 1);
+});
+
 test('stops listening when unmounted in the middle of a drag', async () => {
   const {calls, ...handlers} = recorder();
   const node = await render(h(Draggable, handlers, h('div')));
