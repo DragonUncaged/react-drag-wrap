@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>react-drag-wrap</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 28px 32px; font: 14px/1.45 system-ui, sans-serif; color: #1f2328; background: #f6f8fa; }
+    h1 { margin: 0 0 4px; font-size: 22px; }
+    p.lead { margin: 0 0 20px; color: #59636e; }
+    code { padding: 1px 5px; font-size: 12px; background: #e8ebef; border-radius: 4px; }
+    .row { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 20px; }
+    .box {
+      width: 168px; height: 132px; padding: 12px;
+      background: #fff; border: 1px solid #d1d9e0; border-radius: 8px;
+      box-shadow: 0 1px 2px rgba(31, 35, 40, .06); cursor: grab;
+    }
+    .box b { display: block; margin-bottom: 4px; }
+    .box small { color: #59636e; }
+    .react-draggable-dragging, .react-draggable-dragging .box { cursor: grabbing; }
+    .react-draggable-dragging.box, .react-draggable-dragging .box {
+      border-color: #0969da; box-shadow: 0 8px 24px rgba(9, 105, 218, .25);
+    }
+    .react-draggable-dragged.box, .react-draggable-dragged .box { border-color: #0969da; }
+    .react-draggable-dragged { z-index: 1; }
+    .react-draggable-dragging { z-index: 2; }
+    .handle { margin: -4px -4px 8px; padding: 4px 8px; background: #ddf4ff; border-radius: 5px; cursor: grab; font-weight: 600; }
+    .no-drag { cursor: auto; }
+    .box input { width: 100%; margin-top: 8px; padding: 4px 6px; border: 1px solid #d1d9e0; border-radius: 5px; font: inherit; }
+    .area { position: relative; height: 230px; padding: 12px; background: #fff; border: 2px dashed #b6c2cf; border-radius: 10px; }
+    .area > span { position: absolute; left: 14px; bottom: 8px; color: #818b98; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "react": "https://esm.sh/react@19",
+        "react-dom/client": "https://esm.sh/react-dom@19/client?external=react"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Build first (npm run build), then serve the project root: npx serve . -->
+  <div id="root"></div>
+  <script type="module">
+    import {createElement as h, useState} from 'react';
+    import {createRoot} from 'react-dom/client';
+    import Draggable from '../dist/index.js';
+
+    // A component that takes no props and passes nothing on to the DOM. <Draggable> puts it in
+    // a <div> of its own and moves that.
+    function AnyComponent() {
+      return h('div', {className: 'box'},
+        h('b', null, 'Any component'),
+        h('small', null, 'Takes no props. Draggable wraps it and moves the wrapper.'));
+    }
+
+    function Controlled() {
+      const [position, setPosition] = useState({x: 0, y: 0});
+      return h(Draggable, {position, onDrag: (e, {x, y}) => setPosition({x, y})},
+        h('div', {className: 'box', id: 'controlled'},
+          h('b', null, 'Controlled'),
+          h('small', null, `position is x ${position.x}, y ${position.y}`)));
+    }
+
+    const box = (id, title, text, ...more) =>
+      h('div', {className: 'box', id}, h('b', null, title), h('small', null, text), ...more);
+
+    function App() {
+      return h('div', null,
+        h('h1', null, 'react-drag-wrap'),
+        h('p', {className: 'lead'}, 'Everything below is inside ', h('code', null, '<Draggable>'), '. Drag any of it.'),
+        h('div', {className: 'row'},
+          h(Draggable, {className: 'any'}, h(AnyComponent)),
+          h(Draggable, {axis: 'x'}, box('axis', 'One axis', 'Moves sideways only.')),
+          h(Draggable, {grid: [40, 40]}, box('grid', 'Grid', 'Snaps to steps of 40px.')),
+          h(Draggable, {handle: '.handle'},
+            h('div', {className: 'box no-drag', id: 'handle'},
+              h('div', {className: 'handle'}, 'Drag here'),
+              h('small', null, 'The rest of this card does not drag.'))),
+          h(Draggable, {cancel: 'input'},
+            box('cancel', 'Cancel', 'Drags, but not from the input.', h('input', {defaultValue: 'select me'}))),
+          h(Controlled)),
+        h('div', {className: 'area'},
+          h(Draggable, {bounds: 'parent'}, box('bounded', 'Bounds', 'Stays inside the dashed area.')),
+          h('span', null, 'bounds="parent"')));
+    }
+
+    createRoot(document.getElementById('root')).render(h(App));
+  </script>
+</body>
+</html>
