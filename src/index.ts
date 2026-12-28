@@ -166,6 +166,7 @@ function createCore(props: {current: DraggableCoreProps}) {
     doc.removeEventListener('pointermove', move, true);
     doc.removeEventListener('pointerup', stop, true);
     doc.removeEventListener('pointercancel', stop, true);
+    doc.removeEventListener('dragstart', preventDefault, true);
     doc.removeEventListener('selectstart', preventDefault, true);
     drag = undefined;
   };
@@ -192,6 +193,9 @@ function createCore(props: {current: DraggableCoreProps}) {
     doc.addEventListener('pointermove', move, true);
     doc.addEventListener('pointerup', stop, true);
     doc.addEventListener('pointercancel', stop, true);
+    // A press on an image, a link or selected text starts the browser's own drag and drop, which
+    // would cancel this drag after a few pixels.
+    doc.addEventListener('dragstart', preventDefault, true);
     if (p.enableUserSelectHack !== false) doc.addEventListener('selectstart', preventDefault, true);
   };
 

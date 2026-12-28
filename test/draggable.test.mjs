@@ -459,6 +459,17 @@ test('blocks text selection only while dragging', async () => {
   assert.equal(select(), false);
 });
 
+test('stops the browser\'s own drag and drop only while dragging', async () => {
+  // An image, a link and selected text all start one when they are pressed and moved.
+  const native = () => !document.dispatchEvent(new window.Event('dragstart', {cancelable: true}));
+  const node = await render(h(Draggable, {enableUserSelectHack: false}, h('div')));
+  assert.equal(native(), false);
+  await press(node);
+  assert.equal(native(), true);
+  await release(0, 0);
+  assert.equal(native(), false);
+});
+
 test('stops listening when unmounted in the middle of a drag', async () => {
   const {calls, ...handlers} = recorder();
   const node = await render(h(Draggable, handlers, h('div')));
