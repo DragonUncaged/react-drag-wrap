@@ -329,6 +329,8 @@ cd ..
 npm run test:browsers
 ```
 
+GitHub Actions runs both sets of tests on every push.
+
 For the demo in the screenshot, build, serve this folder with any static file server and open
 `example/index.html`.
 
