@@ -10,7 +10,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const {act, createElement: h, Profiler, useState} = await import('react');
 const {createRoot} = await import('react-dom/client');
-const {default: Draggable, DraggableCore} = await import('../dist/index.js');
+const {default: Draggable, DraggableCore, ...named} = await import('../dist/index.js');
 
 let root;
 
@@ -60,6 +60,11 @@ function recorder(calls = []) {
 
 // A component that passes nothing on to the DOM, so it cannot be dragged by itself.
 const Sealed = () => h('p', {className: 'sealed'}, 'sealed');
+
+test('Draggable is both the default export and a named one', () => {
+  assert.equal(named.Draggable, Draggable);
+  assert.deepEqual(Object.keys(named), ['Draggable']);
+});
 
 test('adds its class and transform to the child, keeping the child\'s own', async () => {
   const node = await render(

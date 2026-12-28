@@ -324,7 +324,7 @@ function clamp(node: HTMLElement, bounds: DraggableBounds | string, x: number, y
 /**
  * Makes its children draggable by moving them with a CSS transform.
  */
-export default function Draggable(props: DraggableProps): ReactElement {
+export function Draggable(props: DraggableProps): ReactElement {
   const {
     axis = 'both',
     bounds,
@@ -444,3 +444,5 @@ export default function Draggable(props: DraggableProps): ReactElement {
     },
   });
 }
+
+export default Draggable;
