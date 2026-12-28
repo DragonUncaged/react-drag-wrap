@@ -173,7 +173,9 @@ function createCore(props: {current: DraggableCoreProps}) {
   const start = (e: ReactPointerEvent<Element>) => {
     const p = props.current;
     p.onMouseDown?.(e);
-    if (p.disabled || (!p.allowAnyClick && e.button !== 0)) return;
+    // On Apple systems Ctrl+click opens the context menu, and the release never arrives.
+    const secondary = e.button !== 0 || (e.ctrlKey && /Mac/.test(navigator.userAgent));
+    if (p.disabled || (!p.allowAnyClick && secondary)) return;
 
     const node = p.nodeRef?.current || (e.currentTarget as HTMLElement);
     const target = e.target as Element;

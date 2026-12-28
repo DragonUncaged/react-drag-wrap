@@ -197,6 +197,30 @@ test('only the primary button drags unless allowAnyClick is set', async () => {
   assert.equal(calls.length, 1);
 });
 
+test('Ctrl+click is a secondary click on Apple systems only', async () => {
+  const {calls, ...handlers} = recorder();
+  const node = await render(h(Draggable, handlers, h('div')));
+  const real = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const as = userAgent => Object.defineProperty(globalThis, 'navigator', {value: {userAgent}, configurable: true});
+  try {
+    as('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15');
+    await press(node, 0, 0, {ctrlKey: true});
+    assert.equal(calls.length, 0);
+
+    as('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36');
+    await press(node, 0, 0, {ctrlKey: true});
+    assert.equal(calls.length, 1);
+    await release(0, 0);
+
+    as('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15');
+    await render(h(Draggable, {allowAnyClick: true, ...handlers}, h('div')));
+    await press(node, 0, 0, {ctrlKey: true});
+    assert.equal(calls.length, 3);
+  } finally {
+    Object.defineProperty(globalThis, 'navigator', real);
+  }
+});
+
 test('the child keeps its own onPointerDown', async () => {
   let own = 0;
   const {calls, ...handlers} = recorder();
