@@ -313,7 +313,18 @@ export default function Draggable(props: DraggableProps): ReactElement {
   // handlers read and write directly. `redraw` puts it on screen.
   const [s] = useState(() => {
     const {x = 0, y = 0} = position || defaultPosition || {};
-    return {x, y, slackX: 0, slackY: 0, dragging: false, dragged: false, propX: position?.x, propY: position?.y};
+    return {
+      x,
+      y,
+      slackX: 0,
+      slackY: 0,
+      dragging: false,
+      dragged: false,
+      propX: position?.x,
+      propY: position?.y,
+      // The transform React last rendered, while a drag is writing its own. See onStart.
+      held: '',
+    };
   });
   const [, redraw] = useReducer((n: number) => n + 1, 0);
 
@@ -329,14 +340,17 @@ export default function Draggable(props: DraggableProps): ReactElement {
     return {node: core.node, x: s.x + deltaX, y: s.y + deltaY, deltaX, deltaY, lastX: s.x, lastY: s.y};
   };
 
-  // A controlled element follows its `position`, except while it is being dragged.
-  const free = !position || s.dragging;
-  const rest = position || defaultPosition;
-  const x = free && (axis === 'both' || axis === 'x') ? s.x : rest?.x || 0;
-  const y = free && (axis === 'both' || axis === 'y') ? s.y : rest?.y || 0;
-  const offset = positionOffset
-    ? `translate(${cssLength(positionOffset.x)}, ${cssLength(positionOffset.y)})`
-    : '';
+  const transform = () => {
+    // A controlled element follows its `position`, except while it is being dragged.
+    const free = !position || s.dragging;
+    const rest = position || defaultPosition;
+    const x = free && (axis === 'both' || axis === 'x') ? s.x : rest?.x || 0;
+    const y = free && (axis === 'both' || axis === 'y') ? s.y : rest?.y || 0;
+    const offset = positionOffset
+      ? `translate(${cssLength(positionOffset.x)}, ${cssLength(positionOffset.y)})`
+      : '';
+    return offset + `translate(${x}px,${y}px)`;
+  };
 
   return createElement(DraggableCore, {
     ...coreProps,
@@ -348,10 +362,16 @@ export default function Draggable(props: DraggableProps): ReactElement {
     ]
       .filter(Boolean)
       .join(' '),
-    style: {...style, transform: offset + `translate(${x}px,${y}px)`},
+    style: {...style, transform: s.held || transform()},
     onStart(e, core) {
       if (onStart?.(e, toData(core)) === false) return false;
       s.dragging = s.dragged = true;
+      // An uncontrolled drag writes the transform to the element itself, so the element is in
+      // place before the pointer event is over and React has nothing to render. Until the drag
+      // ends React is handed the value it rendered last, which stops it from writing an older
+      // position over a newer one. A controlled element renders instead, because its parent
+      // decides where it goes, and so does a node that never received this style.
+      s.held = position || !core.node.style.transform ? '' : transform();
       redraw();
     },
     onDrag(e, core) {
@@ -372,11 +392,13 @@ export default function Draggable(props: DraggableProps): ReactElement {
       const next = {x: data.x, y: data.y, slackX, slackY};
       if (onDrag?.(e, data) === false) return false;
       Object.assign(s, next);
-      redraw();
+      if (s.held) core.node.style.transform = transform();
+      else redraw();
     },
     onStop(e, core) {
       const data = toData(core);
       s.dragging = false;
+      s.held = '';
       s.slackX = s.slackY = 0;
       // A controlled element goes back to its `position` unless the parent has moved it.
       if (position) {

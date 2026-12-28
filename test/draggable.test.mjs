@@ -8,7 +8,7 @@ globalThis.window = window;
 globalThis.document = window.document;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const {act, createElement: h, useState} = await import('react');
+const {act, createElement: h, Profiler, useState} = await import('react');
 const {createRoot} = await import('react-dom/client');
 const {default: Draggable, DraggableCore} = await import('../dist/index.js');
 
@@ -57,6 +57,9 @@ function recorder(calls = []) {
   const on = name => (e, data) => void calls.push([name, data]);
   return {calls, onStart: on('start'), onDrag: on('drag'), onStop: on('stop')};
 }
+
+// A component that passes nothing on to the DOM, so it cannot be dragged by itself.
+const Sealed = () => h('p', {className: 'sealed'}, 'sealed');
 
 test('adds its class and transform to the child, keeping the child\'s own', async () => {
   const node = await render(
@@ -354,6 +357,76 @@ test('a controlled position follows a parent that updates it while dragging', as
   assert.deepEqual(offset(node), [60, 30]);
 });
 
+// Counts the times React commits anything inside it.
+function counted(element) {
+  const count = {commits: 0};
+  return [count, h(Profiler, {id: 'count', onRender: () => count.commits++}, element)];
+}
+
+test('an uncontrolled drag moves the element without rendering', async () => {
+  const [count, element] = counted(h(Draggable, {bounds: {right: 80}}, h(Sealed)));
+  const node = await render(element);
+  await press(node);
+  const before = count.commits;
+
+  // No act() here: the element has to be in place by the time the event has been dispatched.
+  for (const x of [10, 50, 200]) {
+    document.dispatchEvent(new window.PointerEvent('pointermove', {pointerId: 1, clientX: x, clientY: x}));
+  }
+  assert.deepEqual(offset(node), [80, 200]);
+  assert.equal(count.commits, before);
+
+  await release(200, 200);
+  assert.deepEqual(offset(node), [80, 200]);
+  assert.equal(node.className, 'react-draggable react-draggable-dragged');
+
+  // The position React knows about and the one on the element still agree.
+  await drag(node, 0, 0, -80, -200);
+  assert.deepEqual(offset(node), [0, 0]);
+});
+
+test('a render in the middle of a drag leaves the element under the pointer', async () => {
+  let setLabel;
+  function App() {
+    const [label, set] = useState('a');
+    setLabel = set;
+    return h(Draggable, {className: label}, h('div'));
+  }
+  const node = await render(h(App));
+  await press(node);
+  await moveTo(40, 30);
+  await act(() => setLabel('b'));
+  assert.equal(node.className, 'b react-draggable react-draggable-dragging react-draggable-dragged');
+  assert.deepEqual(offset(node), [40, 30]);
+  await moveTo(50, 30);
+  await release(50, 30);
+  assert.deepEqual(offset(node), [50, 30]);
+  await act(() => setLabel('c'));
+  assert.deepEqual(offset(node), [50, 30]);
+});
+
+test('a controlled drag renders each step', async () => {
+  const [count, element] = counted(h(Draggable, {position: {x: 0, y: 0}}, h('div')));
+  const node = await render(element);
+  await press(node);
+  const before = count.commits;
+  await moveTo(10, 10);
+  await moveTo(20, 20);
+  assert.equal(count.commits, before + 2);
+  assert.deepEqual(offset(node), [20, 20]);
+});
+
+test('renders each step when the dragged node does not carry the style', async () => {
+  // The style lands on the outer div, but the press is reported from the button.
+  const Split = ({className, style, onPointerDown}) =>
+    h('div', {className, style}, h('button', {onPointerDown}));
+  const node = await render(h(Draggable, {wrap: false}, h(Split)));
+  await press(node.firstElementChild);
+  await moveTo(30, 20);
+  assert.deepEqual(offset(node), [30, 20]);
+  assert.equal(node.firstElementChild.style.transform, '');
+});
+
 test('ignores other pointers and ends on pointercancel', async () => {
   const {calls, ...handlers} = recorder();
   const node = await render(h(Draggable, handlers, h('div')));
@@ -416,9 +489,6 @@ test('nodeRef names the node when the handler is on another element', async () =
   await press(node.querySelector('button'));
   assert.equal(calls[0][1].node, node);
 });
-
-// A component that passes nothing on to the DOM, so it cannot be dragged by itself.
-const Sealed = () => h('p', {className: 'sealed'}, 'sealed');
 
 test('wraps a component in a div and drags that', async () => {
   const {calls, ...handlers} = recorder();
