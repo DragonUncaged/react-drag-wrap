@@ -17,14 +17,19 @@ import Draggable from 'react-drag-wrap';
 - **It works on any component.** You do not forward a ref, spread props or pass a `nodeRef`.
   Components from a UI kit, components you cannot edit, plain text and several children all
   work, because `<Draggable>` gives them an element of its own when they need one.
-- **It is small.** About 2 KB minified and gzipped, in one source file with no dependencies.
-- **One wrapper covers mouse, touch and pen**, through Pointer Events. Buttons and links inside a
-  draggable keep working.
+- **It is small.** About 2.3 KB minified and gzipped, in one source file with no dependencies.
+- **One wrapper covers mouse, touch and pen**, through Pointer Events.
+- **What is inside keeps working.** Buttons and links still click, and a drag never ends by
+  clicking the thing it started on. An image, a link or selected text inside the component does
+  not take the drag over. See [Clicks, images and links](#clicks-images-and-links).
 - **It has the controls real interfaces need:** bounds, a grid, a drag handle, areas that never
   drag, a single axis, a controlled position, and zoomed surfaces.
 - **The props are the ones react-draggable uses**, so code and CSS written for it carry over.
 - **TypeScript types are included**, and it runs on React 16.8 or newer (built and tested on
   React 19).
+- **It loads with `import` and with `require`**, so it also works under Jest.
+- **It is tested with real mouse input** in Chromium, Firefox and WebKit, the engine Safari
+  uses. See [Browsers](#browsers).
 
 ## Use cases
 
@@ -68,7 +73,14 @@ The package lives in a private GitHub repository, not on npm. With access to the
 npm install github:DragonUncaged/react-drag-wrap
 ```
 
-npm builds the package as it installs it. It ships as an ES module only.
+npm builds the package as it installs it. It ships as an ES module and as CommonJS:
+
+```js
+import Draggable, {DraggableCore} from 'react-drag-wrap';
+import {Draggable} from 'react-drag-wrap'; // the same component, by name
+
+const {Draggable, DraggableCore} = require('react-drag-wrap');
+```
 
 ## `<Draggable>`
 
@@ -121,6 +133,8 @@ Things to know about the wrapper:
   moved as they are.
 - **To skip the wrapper for a component**, set `wrap={false}` and spread the props:
   `const Card = props => <div {...props}>…</div>`.
+- **A moved element can land behind its neighbours**, where the next press does not reach it.
+  Raise it with CSS: `.react-draggable-dragged { position: relative; z-index: 1; }`.
 
 A transform already set on the element that moves is replaced.
 
@@ -141,7 +155,7 @@ A transform already set on the element that moves is replaced.
 | `position` | `{x, y}` | none | Controlled position. See [Controlled position](#controlled-position). |
 | `positionOffset` | `{x, y}`, numbers or strings like `'50%'` | none | Fixed offset applied before the drag position. Not included in callback data. |
 | `disabled` | `boolean` | `false` | Turns dragging off. |
-| `allowAnyClick` | `boolean` | `false` | Drag with any mouse button, not only the primary one. |
+| `allowAnyClick` | `boolean` | `false` | Drag with any mouse button, not only the primary one. Ctrl+click on a Mac counts as a secondary button, because it opens the context menu. |
 | `allowMobileScroll` | `boolean` | `false` | Do not set `touch-action: none` on the element. See [Touch](#touch). |
 | `enableUserSelectHack` | `boolean` | `true` | Block text selection while dragging. |
 | `offsetParent` | `HTMLElement` | the element's offset parent | Element that pointer positions are measured from. |
@@ -178,6 +192,19 @@ const [position, setPosition] = useState({x: 0, y: 0});
 </Draggable>
 ```
 
+### Clicks, images and links
+
+A press and a drag are told apart by distance. If the pointer moves 3px or less, releasing it is
+a normal click: buttons, links and your own `onClick` handlers inside the component run. If it
+moves further, the release is the end of a drag and the click that the browser sends with it is
+dropped, so dragging a card by its button does not press the button.
+
+Browsers have their own drag and drop for images, links and selected text. `<Draggable>` cancels
+it while a drag is in progress, so a card can be dragged by its picture.
+
+To keep part of the component out of dragging altogether, such as a text field or a slider, name
+it in `cancel`.
+
 ### Touch
 
 A touch drag only works if the browser does not start scrolling, so `<Draggable>` sets
@@ -209,19 +236,34 @@ It wraps its children by the same rules as `<Draggable>`. It takes `wrap`, `clas
 `handle`, `nodeRef`, `offsetParent`, `scale`, `onStart`, `onDrag`, `onStop` and `onMouseDown`.
 Its `x` and `y` are the pointer position relative to the offset parent.
 
+## Browsers
+
+The package needs Pointer Events, which every current browser has.
+
+The browser tests in `browser-tests/` drag with real mouse input in Chromium, Firefox and WebKit,
+the engine Safari uses. They cover wrapped components, bounds, handles, SVG, a scrolled page,
+images, links, selected text and the click after a drag. A real touch drag is tested in Chromium
+only, because the other two cannot be sent one. Safari itself and physical phones have not been
+tested.
+
 ## Alternatives
 
 Other open-source libraries drag things in React. Pick by what you need:
 
 | Library | Size | Wraps any component | Good to know |
 | --- | --- | --- | --- |
-| react-drag-wrap 1.0.0 | 2.1 KB | Yes, by itself | This package. ES module only. |
+| react-drag-wrap 1.0.0 | 2.3 KB | Yes, by itself | This package. |
 | [react-draggable](https://github.com/react-grid-layout/react-draggable) 5.0.0 | 4.7 KB | No. The component must forward a ref and its props. | The most used. Has no dependencies since 5.0.0. Ships CommonJS and ES modules. |
 | [@neodrag/react](https://github.com/PuruVJ/neodrag) 2.3.1 | 2.6 KB | No. A hook that needs a ref on a DOM element. | Use it if you prefer a hook to a wrapper. |
-| [react-rnd](https://github.com/bokuweb/react-rnd) 10.5.6 | 14.1 KB | Yes | Also resizes. |
+| [react-rnd](https://github.com/bokuweb/react-rnd) 10.5.6 | 14.2 KB | Yes | Also resizes. |
 | [drag-react](https://github.com/haikelfazzani/drag-react) 1.1.1 | 0.8 KB | Yes | No bounds, grid, handle or axis. Last released in 2022. |
 
-Sizes are minified and gzipped with React left out, measured with esbuild on 28 December 2026.
+Sizes are minified and gzipped with React left out, measured with esbuild on 29 December 2026.
+
+react-draggable 5.0.0 went through the same browser checks on React 19, in Playwright's Chromium
+161, Firefox 162 and WebKit 27.2. It needed a `nodeRef` to drag at all. A drag that started on a
+button ended by clicking it in Chromium and WebKit, and a drag by an image stopped after 25px in
+Firefox.
 
 For dragging items between lists, sorting, or dropping onto targets, use a drag-and-drop
 library such as [dnd-kit](https://github.com/clauderic/dnd-kit). This package only moves an
@@ -234,8 +276,17 @@ element around.
   `className`, `style` and its event handlers to the DOM.
 - **`className` and `style` on `<Draggable>` are applied to the element that moves.**
   react-draggable threw an error for them.
-- **ES module only.** There is no CommonJS or UMD build. `require('react-drag-wrap')` on Node 22
-  or newer returns `{default, DraggableCore}`.
+- **ES module and CommonJS builds, no UMD.** `Draggable` is the default export and also a named
+  one. `require('react-drag-wrap')` returns `{Draggable, DraggableCore, default}`, not the
+  component itself.
+- **The click that comes with the end of a drag is dropped**, once the pointer has moved more
+  than 3px. react-draggable let it through.
+- **The browser's own drag and drop is cancelled during a drag**, so an image, a link or selected
+  text inside the element does not take over.
+- **An uncontrolled drag does not render.** The transform is written to the element as each
+  pointer event arrives, and React renders again when the drag starts and ends. A drag with
+  `position` set renders every step, because the parent decides where the element goes.
+- **Ctrl+click on an Apple system does not start a drag**, unless `allowAnyClick` is set.
 - **Pointer Events replace mouse and touch events.** Callbacks receive a `PointerEvent`. The
   element gets one `onPointerDown` handler in place of `onMouseDown`, `onMouseUp` and
   `onTouchEnd`, and its own `onPointerDown` still runs.
@@ -263,8 +314,19 @@ work. This only applies to building and testing; the package itself runs in the 
 ```bash
 nvm use         # switches to Node 26
 npm install
-npm run build   # compiles src/index.ts to dist/
+npm run build   # compiles src/index.ts to dist/ (ES module) and dist/cjs/ (CommonJS)
 npm test        # builds, then runs the tests in test/
+```
+
+The browser tests have their own dependencies, so that installing the package never downloads a
+browser:
+
+```bash
+cd browser-tests
+npm install
+npx playwright install chromium firefox webkit
+cd ..
+npm run test:browsers
 ```
 
 For the demo in the screenshot, build, serve this folder with any static file server and open
