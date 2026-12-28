@@ -24,7 +24,8 @@
   ],
   "scripts": {
     "build": "tsc && tsc -p tsconfig.cjs.json && node -e \"fs.writeFileSync('dist/cjs/package.json', JSON.stringify({type: 'commonjs'}))\"",
-    "test": "npm run build && node --test",
+    "test": "npm run build && node --test \"test/*.test.*\"",
+    "test:browsers": "npm run build && npm --prefix browser-tests test",
     "prepare": "npm run build"
   },
   "keywords": [
